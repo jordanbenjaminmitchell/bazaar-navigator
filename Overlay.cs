@@ -44,7 +44,7 @@ public class BazaarReader : Form {
   foreach(string line in File.ReadLines(Path.Combine(root,"cards.tsv"))){
    string[] a=line.Split('\t');Card c=new Card{Name=a[1],Size=int.Parse(a[2]),Min=int.Parse(a[3])};
    using(var ms=new MemoryStream(Convert.FromBase64String(a[4])))using(var im=new Bitmap(ms)) c.Art=new Bitmap(im);
-   foreach(double s in new double[]{1,.90,.79})foreach(double r in c.Size==1?new double[]{1,.72,.5}:new double[]{1}){
+   foreach(double s in new double[]{1,.94,.90,.84,.79})foreach(double r in c.Size==1?new double[]{1,.72,.5,.45,.4,.55}:new double[]{1}){
     double w=c.Art.Width*s*r,h=c.Art.Height*s;
     c.Patterns.Add(Feature(c.Art,(c.Art.Width-w)/2,(c.Art.Height-h)/2,w,h));
    }
@@ -83,7 +83,7 @@ public class BazaarReader : Form {
   if(unit<15||frame.Height<28||frame.Height>unit*4)return cand;
   for(int j=0;j<slots;j++)for(int w=1;w<=3&&j+w<=slots;w++){
    double top=0,next=0;Card found=null;double x=j*unit,W=w*unit,H=frame.Height;
-   var f=new List<double[]>();foreach(double margin in new double[]{.014,.041,.068}){
+   var f=new List<double[]>();foreach(double margin in new double[]{.014,.041,.055,.068,.085,.1}){
     double t=H*margin;if(W>2*t+4)f.Add(Feature(frame,x+t,t,W-t*2,H-t*2));
    }
    foreach(Card c in cards){
@@ -91,7 +91,7 @@ public class BazaarReader : Form {
     foreach(var p in c.Patterns)foreach(var v in f){double score=0;for(int k=0;k<300;k++)score+=p[k]*v[k];if(score>best)best=score;}
     if(best>top){next=top;top=best;found=c;}else if(best>next)next=best;
    }
-   if(found==null||top<.59||top-next<.085)continue;
+   if(found==null||top<.58||top-next<.085)continue;
    Rectangle box=Rectangle.FromLTRB((int)x,0,Math.Min(frame.Width,(int)Math.Round(x+W)),frame.Height);
    cand.Add(new Hit{Start=j,Card=found,Score=top,Tier=Border(frame,box,found.Min),Crop=frame.Clone(box,frame.PixelFormat)});
   }
@@ -234,7 +234,7 @@ public class BazaarReader : Form {
  public static void Start(string path,bool test){
   root=path;SetProcessDPIAware();LoadCards();Application.EnableVisualStyles();
   if(test){
-   if(cards.Count<241)throw new Exception("Missing reference cards");
+   if(cards.Count<247)throw new Exception("Missing reference cards");
    foreach(Card c in cards){var hits=ReadRow(c.Art,c.Size);if(!hits.Any(z=>z.Card.Name==c.Name))throw new Exception("Failed recognition: "+c.Name);foreach(var a in hits)a.Crop.Dispose();}
    Color[] rim={Color.Black,Color.FromArgb(180,100,48),Color.Silver,Color.Gold,Color.DeepSkyBlue};
    using(var image=new Bitmap(80,140))using(var g=Graphics.FromImage(image)){
