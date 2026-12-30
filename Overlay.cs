@@ -80,7 +80,7 @@ public class BazaarReader : Form {
  }
  static List<Hit> ReadRow(Bitmap frame,int slots){
   List<Hit> cand=new List<Hit>(); double unit=frame.Width/(double)slots;
-  if(unit<15||frame.Height<28)return cand;
+  if(unit<15||frame.Height<28||frame.Height>unit*4)return cand;
   for(int j=0;j<slots;j++)for(int w=1;w<=3&&j+w<=slots;w++){
    double top=0,next=0;Card found=null;double x=j*unit,W=w*unit,H=frame.Height;
    var f=new List<double[]>();foreach(double margin in new double[]{.014,.041,.068}){
@@ -145,7 +145,7 @@ public class BazaarReader : Form {
   }}finally{busy=false;Show();}
  }
  void Scan(){
-  if(!running||busy)return;Rectangle area,g=Game();
+  if(!running||busy||!Visible)return;Rectangle area,g=Game();
   if(!regions.TryGetValue(KeyName,out area)){status.Text="Focus game, Ctrl+Alt+R, drag around the row.";return;}
   if(g.IsEmpty){status.Text="Waiting for The Bazaar. Last scan retained.";return;}
   if(!new Rectangle(Point.Empty,g.Size).Contains(area)){status.Text="Window resized. Recalibrate with Ctrl+Alt+R.";return;}
@@ -164,6 +164,7 @@ public class BazaarReader : Form {
  }
  void Review(){
   SetRunning(false);grid.EndEdit();
+  if(!File.Exists(Path.Combine(root,"index.html"))){status.Text="Extract the entire project including index.html.";return;}
   if(mode.SelectedIndex!=0){status.Text="Shop scans are separate from owned items.";return;}
   var entries=new List<string>();
   foreach(DataGridViewRow row in grid.Rows){
@@ -174,7 +175,12 @@ public class BazaarReader : Form {
   }
   if(entries.Count==0){status.Text="Scan your board or add an item first.";return;}
   string url=new Uri(Path.Combine(root,"index.html")).AbsoluteUri+"#review="+hero.SelectedIndex+":"+String.Join(",",entries.ToArray());
-  Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
+  try{
+   string browser = new string[]{Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)}
+    .SelectMany(a=>new string[]{Path.Combine(a,"Google","Chrome","Application","chrome.exe"),Path.Combine(a,"Microsoft","Edge","Application","msedge.exe")}).FirstOrDefault(File.Exists);
+   if(browser!=null)Process.Start(new ProcessStartInfo(browser,"\""+url+"\""){UseShellExecute=false});
+   else Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
+  }catch(Exception ex){status.Text=ex.Message;}
  }
  void ClickMode(){
   locked=!locked;int old=GetWindowLong(Handle,-20);SetWindowLong(Handle,-20,locked?old|0x80020:old&~0x20);
@@ -230,6 +236,14 @@ public class BazaarReader : Form {
   if(test){
    if(cards.Count<241)throw new Exception("Missing reference cards");
    foreach(Card c in cards){var hits=ReadRow(c.Art,c.Size);if(!hits.Any(z=>z.Card.Name==c.Name))throw new Exception("Failed recognition: "+c.Name);foreach(var a in hits)a.Crop.Dispose();}
+   Color[] rim={Color.Black,Color.FromArgb(180,100,48),Color.Silver,Color.Gold,Color.DeepSkyBlue};
+   using(var image=new Bitmap(80,140))using(var g=Graphics.FromImage(image)){
+    for(int i=0;i<5;i++){
+     g.Clear(Color.Black);using(var pen=new Pen(rim[i],4))g.DrawRectangle(pen,2,2,75,135);
+     if(Border(image,new Rectangle(0,0,80,140),1)!=i)throw new Exception("Border "+i);
+    }
+   }
+   Console.WriteLine("Verified all four border colors and blank fallback");
    using(var f=new BazaarReader()){if(f.Controls.Count<8)throw new Exception("Incomplete UI");}
    Console.WriteLine("Verified "+cards.Count+" references");return;
   }
